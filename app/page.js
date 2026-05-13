@@ -27,19 +27,29 @@ function calculate(inputs) {
     ordersPerDay,
   } = inputs;
 
+  // Profit on a single successful delivery
   const profitPerOrder =
     sellingPrice - productCost - shippingCost - codFee - packagingCost - advertisingCost;
 
-  const dailyProfit = ordersPerDay * profitPerOrder;
+  // Loss on a single returned order (sunk costs + return handling fee)
+  const lossPerReturnedOrder = returnedOrderCost + shippingCost + packagingCost + advertisingCost;
+
+  // Daily metrics
+  const dailyOrders = ordersPerDay;
+  const returnedOrdersDaily = dailyOrders * (returnRate / 100);
+  const successfulOrdersDaily = dailyOrders - returnedOrdersDaily;
+
+  const dailyProfit = (successfulOrdersDaily * profitPerOrder) - (returnedOrdersDaily * lossPerReturnedOrder);
   const weeklyProfit = dailyProfit * 7;
 
-  const monthlyOrders = ordersPerDay * 30;
-  const returnedOrders = monthlyOrders * (returnRate / 100);
-  const successfulOrders = monthlyOrders - returnedOrders;
+  // Monthly metrics
+  const monthlyOrders = dailyOrders * 30;
+  const returnedOrdersMonthly = monthlyOrders * (returnRate / 100);
+  const successfulOrdersMonthly = monthlyOrders - returnedOrdersMonthly;
 
-  const monthlyRevenue = successfulOrders * sellingPrice;
-  const returnLoss = returnedOrders * returnedOrderCost;
-  const monthlyProfit = successfulOrders * profitPerOrder - returnLoss;
+  const monthlyRevenue = successfulOrdersMonthly * sellingPrice;
+  const returnLoss = returnedOrdersMonthly * lossPerReturnedOrder;
+  const monthlyProfit = dailyProfit * 30;
   const profitMargin = monthlyRevenue > 0 ? (monthlyProfit / monthlyRevenue) * 100 : 0;
 
   return {
@@ -643,7 +653,7 @@ export default function CODCalculator() {
         >
           <span>📐 <strong>Profit/Order</strong> = Price − Cost − Shipping − COD Fee − Packaging − Ads</span>
           <span>📈 <strong>Monthly</strong> = (Successful Orders × Profit/Order) − Return Losses</span>
-          <span>📉 <strong>Return Loss</strong> = Monthly Orders × Return Rate% × Return Handling Cost</span>
+          <span>📉 <strong>Return Loss</strong> = Returned Orders × (Return Handling Cost + Shipping + Packaging + Ads)</span>
           <span>💹 <strong>Margin</strong> = Monthly Profit ÷ Monthly Revenue × 100</span>
         </motion.div>
 
