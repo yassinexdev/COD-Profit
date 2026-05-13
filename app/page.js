@@ -27,17 +27,22 @@ function calculate(inputs) {
     ordersPerDay,
   } = inputs;
 
-  // Profit on a single successful delivery
-  const profitPerOrder =
-    sellingPrice - productCost - shippingCost - codFee - packagingCost - advertisingCost;
-
-  // Loss on a single returned order (sunk costs + return handling fee)
-  const lossPerReturnedOrder = returnedOrderCost + shippingCost + packagingCost + advertisingCost;
-
   // Daily metrics
   const dailyOrders = ordersPerDay;
   const returnedOrdersDaily = dailyOrders * (returnRate / 100);
   const successfulOrdersDaily = dailyOrders - returnedOrdersDaily;
+
+  // Total Ad Cost across all leads
+  const totalAdCostDaily = dailyOrders * advertisingCost;
+  // Effective Ad Cost per successful (paid) order
+  const effectiveCPA = successfulOrdersDaily > 0 ? totalAdCostDaily / successfulOrdersDaily : 0;
+
+  // Profit on a single successful delivery
+  const profitPerOrder =
+    sellingPrice - productCost - shippingCost - codFee - packagingCost - effectiveCPA;
+
+  // Loss on a single returned order (no shipping paid, ad cost rolled into effectiveCPA)
+  const lossPerReturnedOrder = returnedOrderCost + packagingCost;
 
   const dailyProfit = (successfulOrdersDaily * profitPerOrder) - (returnedOrdersDaily * lossPerReturnedOrder);
   const weeklyProfit = dailyProfit * 7;
@@ -54,6 +59,7 @@ function calculate(inputs) {
 
   return {
     profitPerOrder,
+    effectiveCPA,
     dailyProfit,
     weeklyProfit,
     monthlyRevenue,
@@ -527,6 +533,7 @@ export default function CODCalculator() {
                 gap: "12px",
               }}>
                 <KPICard label="Profit Per Order" value={formatCurrency(results.profitPerOrder)} sub="Net after all costs" accent="91,143,255" dark={dark} isNegative={!perOrderPositive} delay={0} />
+                <KPICard label="Effective CPA" value={formatCurrency(results.effectiveCPA)} sub="Ad cost per successful order" accent="167,139,250" dark={dark} isNegative={false} delay={0.02} />
                 <KPICard label="Daily Profit" value={formatCurrency(results.dailyProfit)} sub={`${inputs.ordersPerDay} orders/day`} accent="80,200,180" dark={dark} isNegative={results.dailyProfit < 0} delay={0.04} />
                 <KPICard label="Weekly Profit" value={formatCurrency(results.weeklyProfit)} sub="7-day projection" accent="167,139,250" dark={dark} isNegative={results.weeklyProfit < 0} delay={0.08} />
                 <KPICard label="Monthly Profit" value={formatCurrency(results.monthlyProfit)} sub="30-day projection" accent={profitPositive ? "80,200,140" : "255,80,100"} dark={dark} isNegative={!profitPositive} delay={0.12} />
@@ -651,9 +658,10 @@ export default function CODCalculator() {
             lineHeight: 1.8,
           }}
         >
-          <span>📐 <strong>Profit/Order</strong> = Price − Cost − Shipping − COD Fee − Packaging − Ads</span>
+          <span>📐 <strong>Profit/Order</strong> = Price − Cost − Shipping − COD Fee − Packaging − Effective CPA</span>
+          <span>📣 <strong>Effective CPA</strong> = (Total Orders × Ad Cost) ÷ Successful Orders</span>
+          <span>📉 <strong>Return Loss</strong> = Returned Orders × (Return Handling Cost + Packaging)</span>
           <span>📈 <strong>Monthly</strong> = (Successful Orders × Profit/Order) − Return Losses</span>
-          <span>📉 <strong>Return Loss</strong> = Returned Orders × (Return Handling Cost + Shipping + Packaging + Ads)</span>
           <span>💹 <strong>Margin</strong> = Monthly Profit ÷ Monthly Revenue × 100</span>
         </motion.div>
 
