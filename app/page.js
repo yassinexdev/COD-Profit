@@ -57,6 +57,25 @@ function calculate(inputs) {
   const monthlyProfit = dailyProfit * 30;
   const profitMargin = monthlyRevenue > 0 ? (monthlyProfit / monthlyRevenue) * 100 : 0;
 
+  // --- Break-Even & Efficiency Metrics ---
+  const netDeliveryProfit = sellingPrice - productCost - shippingCost - codFee - packagingCost;
+  
+  // Max Ad Cost (CPA) per total order
+  const maxAdCostPerOrder = (1 - (returnRate / 100)) * netDeliveryProfit - (returnRate / 100) * lossPerReturnedOrder;
+  
+  // Max Return Rate
+  let maxReturnRate = 0;
+  if (netDeliveryProfit + lossPerReturnedOrder > 0) {
+    maxReturnRate = ((netDeliveryProfit - advertisingCost) / (netDeliveryProfit + lossPerReturnedOrder)) * 100;
+  } else {
+    // If delivery profit + loss is negative/zero, even 0% returns is bad
+    maxReturnRate = -1;
+  }
+  
+  // ROAS (Return on Ad Spend)
+  const totalMonthlyAdSpend = monthlyOrders * advertisingCost;
+  const roas = totalMonthlyAdSpend > 0 ? (monthlyRevenue / totalMonthlyAdSpend) : 0;
+
   return {
     profitPerOrder,
     effectiveCPA,
@@ -66,6 +85,9 @@ function calculate(inputs) {
     monthlyProfit,
     returnLoss,
     profitMargin,
+    maxAdCostPerOrder,
+    maxReturnRate,
+    roas,
   };
 }
 
@@ -540,6 +562,35 @@ export default function CODCalculator() {
                 <KPICard label="Monthly Revenue" value={formatCurrency(results.monthlyRevenue)} sub="Successful orders only" accent="255,180,50" dark={dark} isNegative={false} delay={0.16} />
                 <KPICard label="Return Losses" value={formatCurrency(results.returnLoss)} sub={`${(inputs.returnRate)}% return rate`} accent="255,100,120" dark={dark} isNegative={true} delay={0.20} />
                 <KPICard label="Profit Margin" value={formatPct(results.profitMargin)} sub={results.profitMargin >= 20 ? "Healthy ✅" : results.profitMargin >= 0 ? "Watch closely ⚠️" : "Losing money ❌"} accent={marginColor} dark={dark} isNegative={results.profitMargin < 0} delay={0.24} />
+                
+                {/* Break-Even & Efficiency Metrics */}
+                <KPICard 
+                  label="ROAS" 
+                  value={results.roas > 0 ? `${results.roas.toFixed(2)}x` : "N/A"} 
+                  sub="Return on Ad Spend" 
+                  accent={results.roas >= 3 ? "80,200,140" : results.roas >= 2 ? "255,180,50" : "255,80,100"} 
+                  dark={dark} 
+                  isNegative={results.roas < 1.5 && results.roas > 0} 
+                  delay={0.28} 
+                />
+                <KPICard 
+                  label="Max CPA (Ad Cost)" 
+                  value={formatCurrency(results.maxAdCostPerOrder)} 
+                  sub="Break-even ad cost" 
+                  accent="167,139,250" 
+                  dark={dark} 
+                  isNegative={results.maxAdCostPerOrder < inputs.advertisingCost} 
+                  delay={0.32} 
+                />
+                <KPICard 
+                  label="Max Return Rate" 
+                  value={`${results.maxReturnRate.toFixed(1)}%`} 
+                  sub="Break-even threshold" 
+                  accent="255,100,120" 
+                  dark={dark} 
+                  isNegative={results.maxReturnRate < inputs.returnRate} 
+                  delay={0.36} 
+                />
               </div>
             </motion.div>
 
@@ -663,6 +714,7 @@ export default function CODCalculator() {
           <span>📉 <strong>Return Loss</strong> = Returned Orders × (Return Handling Cost + Packaging)</span>
           <span>📈 <strong>Monthly</strong> = (Successful Orders × Profit/Order) − Return Losses</span>
           <span>💹 <strong>Margin</strong> = Monthly Profit ÷ Monthly Revenue × 100</span>
+          <span>🎯 <strong>ROAS</strong> = Monthly Revenue ÷ Total Ad Spend</span>
         </motion.div>
 
       </div>
